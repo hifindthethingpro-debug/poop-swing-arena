@@ -144,12 +144,22 @@ let score = 0;
 let started = false;
 let grabbed = null;
 let grabOffset = new THREE.Vector3();
+let roundStartedAt = 0;
+let roundSeconds = 60;
+let roundEnded = false;
+let verticalVelocity = 0;
+let onGround = true;
 
 const raycaster = new THREE.Raycaster();
 const center = new THREE.Vector2(0, 0);
 
 function hideMenu() {
   started = true;
+  roundEnded = false;
+  roundStartedAt = performance.now();
+  roundSeconds = 60;
+  document.getElementById('timer').textContent = roundSeconds;
+  document.getElementById('roundModal').classList.remove('visible');
   document.getElementById('menu').classList.add('hidden');
 }
 
@@ -160,8 +170,55 @@ document.getElementById('startVR').addEventListener('click', () => {
   hideMenu();
   document.querySelector('button.xr-button')?.click();
 });
+document.getElementById('playAgain').addEventListener('click', resetRound);
+
+function resetRound() {
+  for (const target of targets) scene.remove(target);
+  targets.length = 0;
+  spawnPoints.forEach(p => targets.push(makePoop(...p)));
+  score = 0;
+  grabbed = null;
+  player.position.set(0, 0, 8);
+  document.getElementById('score').textContent = '0';
+  document.getElementById('left').textContent = targets.length;
+  hideMenu();
+}
+
+function endRound(won) {
+  if (roundEnded) return;
+  roundEnded = true;
+  document.exitPointerLock?.();
+  document.getElementById('roundTitle').textContent = won ? 'ARENA CLEAN!' : 'TIME UP!';
+  document.getElementById('roundStats').textContent =
+    `${score} targets cleaned in ${60 - roundSeconds} seconds`;
+  document.getElementById('roundModal').classList.add('visible');
+}
+
+function playPop() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(180, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + .12);
+    gain.gain.setValueAtTime(.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .13);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + .14);
+  } catch (_) {}
+}
 
 document.addEventListener('keydown', e => { keys[e.code] = true; });
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && onGround && started && !roundEnded) {
+    verticalVelocity = 5.2;
+    onGround = false;
+  }
+  if (e.code === 'KeyR' && started) resetRound();
+});
 document.addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('mousemove', e => {
   if (started && !renderer.xr.isPresenting) {
@@ -192,6 +249,7 @@ function smash(target) {
   targets.splice(targets.indexOf(target), 1);
   target.userData.explode = true;
   score++;
+  playPop();
   document.getElementById('score').textContent = score;
   document.getElementById('left').textContent = targets.length;
   for (let i = 0; i < 10; i++) {
@@ -208,16 +266,14 @@ function smash(target) {
   }
   target.visible = false;
   if (!targets.length) {
-    setTimeout(() => {
-      spawnPoints.forEach(p => targets.push(makePoop(...p)));
-      document.getElementById('left').textContent = targets.length;
-    }, 900);
+    endRound(true);
   }
 }
 
 // VR controllers with grab interactions.
 const controllers = [];
 const grabbing = [null, null];
+const grabbedAt = [0, 0];
 const controllerPrevious = [new THREE.Vector3(), new THREE.Vector3()];
 const controllerVelocity = [new THREE.Vector3(), new THREE.Vector3()];
 
@@ -234,6 +290,7 @@ for (let i = 0; i < 2; i++) {
     }
     if (nearest) {
       grabbing[i] = nearest;
+      grabbedAt[i] = performance.now();
       nearest.userData.grabbedBy = i;
     }
   });
@@ -241,7 +298,7 @@ for (let i = 0; i < 2; i++) {
     if (grabbing[i]) {
       const target = grabbing[i];
       target.userData.grabbedBy = null;
-      if (controllerVelocity[i].length() > 2.1) smash(target);
+      if (controllerVelocity[i].length() > 2.1 || performance.now() - grabbedAt[i] > 500) smash(target);
       grabbing[i] = null;
     }
   });
@@ -279,6 +336,14 @@ function updateDesktop(delta) {
   }
   player.position.x = THREE.MathUtils.clamp(player.position.x, -18, 18);
   player.position.z = THREE.MathUtils.clamp(player.position.z, -18, 18);
+
+  verticalVelocity -= 13 * delta;
+  player.position.y += verticalVelocity * delta;
+  if (player.position.y <= 0) {
+    player.position.y = 0;
+    verticalVelocity = 0;
+    onGround = true;
+  }
   camera.position.y = 1.7 + Math.sin(performance.now() * .012) * (move.lengthSq() ? .035 : 0);
 
   if (grabbed) {
@@ -339,6 +404,13 @@ const shards = [];
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), .05);
   const time = performance.now() * .001;
+
+  if (started && !roundEnded) {
+    const elapsed = Math.floor((performance.now() - roundStartedAt) / 1000);
+    roundSeconds = Math.max(0, 60 - elapsed);
+    document.getElementById('timer').textContent = roundSeconds;
+    if (roundSeconds <= 0) endRound(false);
+  }
 
   for (const target of [...targets]) {
     target.position.y = target.userData.baseY + Math.sin(time * 2 + target.userData.phase) * .09;
