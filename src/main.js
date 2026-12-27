@@ -115,6 +115,7 @@ let started = false;
 let desktopYaw = 0;
 let desktopPitch = -0.1;
 let desktopVelocityY = 0;
+let vrVerticalVelocity = 0;
 const desktopEyeHeight = 1.65;
 const pointer = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
@@ -233,6 +234,7 @@ const controllers = [];
 const controllerVelocities = [new THREE.Vector3(), new THREE.Vector3()];
 const previousControllerPositions = [new THREE.Vector3(), new THREE.Vector3()];
 const controllerSampled = [false, false];
+const controllerWasBraced = [false, false];
 const heldProps = [null, null];
 const handMeshes = [];
 
@@ -335,14 +337,6 @@ function updateVR(delta) {
       const isRight = source.handedness === 'right' || (source.handedness === 'none' && index === 1);
       if (isRight) {
         turnWorld(x * delta * 1.8);
-      } else {
-        const forward = camera.getWorldDirection(new THREE.Vector3());
-        forward.y = 0;
-        forward.normalize();
-        const right = new THREE.Vector3().crossVectors(forward, up).normalize();
-        const direction = forward.multiplyScalar(-y).add(right.multiplyScalar(x));
-        if (direction.lengthSq() > 1) direction.normalize();
-        moveWorld(direction, -4.2 * delta);
       }
     }
   }
@@ -359,14 +353,47 @@ function updateVR(delta) {
       controllerVelocities[index].set(0, 0, 0);
       controllerSampled[index] = true;
     }
-    previousControllerPositions[index].copy(position);
 
     const held = heldProps[index];
     if (held) {
       const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
       held.position.copy(world.worldToLocal(handWorldPosition));
+      controllerWasBraced[index] = false;
+    } else {
+      const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
+      const handLocalPosition = world.worldToLocal(handWorldPosition.clone());
+      const onGround = handLocalPosition.y >= -0.3 && handLocalPosition.y <= 0.2;
+      const onTable =
+        Math.abs(handLocalPosition.y - (TABLE_TOP + 0.22)) <= 0.18 &&
+        Math.abs(handLocalPosition.x) <= TABLE_WIDTH / 2 + 0.2 &&
+        Math.abs(handLocalPosition.z - TABLE_Z) <= TABLE_DEPTH / 2 + 0.2;
+      const braced = onGround || onTable;
+
+      if (braced && controllerWasBraced[index] && controllerSampled[index]) {
+        const handDelta = controllerVelocities[index].clone().multiplyScalar(delta);
+        if (handDelta.length() > 0.25) handDelta.setLength(0.25);
+        if (handDelta.length() > 0.004) {
+          world.position.addScaledVector(handDelta, 1.15);
+          if (handDelta.y < 0) {
+            vrVerticalVelocity = Math.max(vrVerticalVelocity, -handDelta.y / delta * 0.8);
+          }
+          world.position.x = THREE.MathUtils.clamp(world.position.x, -16, 16);
+          world.position.z = THREE.MathUtils.clamp(world.position.z, -16, 16);
+          world.updateMatrixWorld(true);
+        }
+      }
+      controllerWasBraced[index] = braced;
     }
+    previousControllerPositions[index].copy(position);
   }
+
+  vrVerticalVelocity -= 9.8 * delta;
+  world.position.y -= vrVerticalVelocity * delta;
+  if (world.position.y > 0) {
+    world.position.y = 0;
+    vrVerticalVelocity = 0;
+  }
+  world.updateMatrixWorld(true);
 }
 
 function updateDesktop(delta) {
