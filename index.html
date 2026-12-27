@@ -5,23 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Poop Playground</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2376ad51'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='42'%3E%E2%9A%AB%3C/text%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-CxefQSqs.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-B4sb4oMi.css">
+    <script type="module" crossorigin src="./assets/index-8GwC-aCi.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C1_tLHy_.css">
   </head>
   <body>
     <div id="hud"><div class="brand">POOP <span>PLAYGROUND</span></div></div>
+    <div id="matchHud" class="match-hud hidden-panel">
+      <span>BOT MATCH</span>
+      <span>HITS <strong id="matchScore">0</strong></span>
+      <span>HEARTS <strong id="matchHealth">5</strong></span>
+    </div>
+    <div id="matchEnd" class="match-end hidden-panel">
+      <h2 id="matchEndTitle">MATCH OVER</h2>
+      <p id="matchEndText"></p>
+      <button id="matchAgain">PLAY AGAIN</button>
+      <button id="matchExit" class="secondary">MAIN MENU</button>
+    </div>
     <div id="menu">
-      <h1>POOP<br><em>PLAYGROUND</em></h1>
-      <p>Pick it up. Toss it. Squish it. The props have real gravity.</p>
-      <button id="startDesktop">PLAY</button>
-      <button id="startVR">PLAY IN VR</button>
-      <div class="controls">
-        <span><b>HANDS</b> Stay with controllers</span>
-        <span><b>ARMS</b> Touch floor, then push to move / jump</span>
-        <span><b>RIGHT STICK</b> Turn</span>
-        <span><b>TRIGGER</b> Grab / throw</span>
-        <span><b>GRIP</b> Squish</span>
-      </div>
+      <section id="welcomePanel" class="menu-panel">
+        <h1>POOP<br><em>PLAYGROUND</em></h1>
+        <p>Pick it up. Toss it. Squish it.</p>
+        <button id="joinMatch">JOIN MATCH</button>
+        <button id="startDesktop" class="secondary">FREE PLAY</button>
+        <button id="startVR" class="secondary">FREE PLAY IN VR</button>
+      </section>
+      <section id="matchPanel" class="menu-panel hidden-panel">
+        <h2>Want to join a match?</h2>
+        <p>Choose your color and who you want to fight.</p>
+        <div id="colors" class="colors" role="group" aria-label="Choose your color"></div>
+        <h3>Do you want to play with people or bots?</h3>
+        <div class="mode-buttons">
+          <button id="peopleMode" class="secondary">PEOPLE</button>
+          <button id="botsMode" class="secondary">BOTS</button>
+        </div>
+        <p id="matchMessage" class="match-message" aria-live="polite">Pick a color, then choose people or bots.</p>
+        <button id="startBots" disabled>START BOT MATCH</button>
+        <button id="backWelcome" class="text-button">BACK</button>
+      </section>
     </div>
     <div id="crosshair"></div>
     <div id="tips">
