@@ -276,6 +276,7 @@ const grabbing = [null, null];
 const grabbedAt = [0, 0];
 const controllerPrevious = [new THREE.Vector3(), new THREE.Vector3()];
 const controllerVelocity = [new THREE.Vector3(), new THREE.Vector3()];
+const controllerSampled = [false, false];
 
 for (let i = 0; i < 2; i++) {
   const controller = renderer.xr.getController(i);
@@ -317,7 +318,7 @@ for (let i = 0; i < 2; i++) {
     finger.position.set(side * .07, -.02, -.09); hand.add(finger);
   }
   controller.add(hand);
-  scene.add(controller);
+  player.add(controller);
   controllers.push(controller);
 }
 
@@ -355,12 +356,18 @@ function updateDesktop(delta) {
 }
 
 function updateVR(delta) {
-  // VR arm-swing movement: controllers moving quickly while held push the player.
   for (let i = 0; i < controllers.length; i++) {
     const pos = new THREE.Vector3();
     controllers[i].getWorldPosition(pos);
-    controllerVelocity[i].subVectors(pos, controllerPrevious[i]).divideScalar(Math.max(delta, .001));
-    controllerPrevious[i].copy(pos);
+    if (controllerSampled[i]) {
+      controllerVelocity[i]
+        .subVectors(controllers[i].position, controllerPrevious[i])
+        .divideScalar(Math.max(delta, .001));
+    } else {
+      controllerVelocity[i].set(0, 0, 0);
+      controllerSampled[i] = true;
+    }
+    controllerPrevious[i].copy(controllers[i].position);
 
     if (grabbing[i]) {
       grabbing[i].position.copy(pos);
@@ -370,29 +377,30 @@ function updateVR(delta) {
 
   const session = renderer.xr.getSession();
   if (session) {
-    for (const source of session.inputSources) {
+    const sources = [...session.inputSources].filter(source => source.gamepad);
+    for (let index = 0; index < sources.length; index++) {
+      const source = sources[index];
       if (!source.gamepad) continue;
       const axes = source.gamepad.axes;
-      if (axes.length >= 4) {
-        const x = axes[2] || 0;
-        const y = axes[3] || 0;
-        if (Math.abs(x) + Math.abs(y) > .25) {
-          const offset = new THREE.Vector3(x, 0, y).applyQuaternion(camera.quaternion);
-          offset.y = 0;
-          player.position.add(offset.multiplyScalar(delta * 3));
-        }
-      }
-    }
-  }
+      const thumbstick = axes.length >= 4 ? [axes[2] || 0, axes[3] || 0] : [0, 0];
+      const trackpad = axes.length >= 2 ? [axes[0] || 0, axes[1] || 0] : [0, 0];
+      const [stickX, stickY] = Math.hypot(...thumbstick) > .12 ? thumbstick : trackpad;
+      const magnitude = Math.hypot(stickX, stickY);
+      const deadzone = .18;
+      const strength = magnitude <= deadzone ? 0 : Math.min(1, (magnitude - deadzone) / (1 - deadzone));
+      if (!strength) continue;
 
-  for (let i = 0; i < 2; i++) {
-    if (controllerVelocity[i].length() > 1.1) {
-      const forward = new THREE.Vector3();
-      controllerVelocity[i].normalize();
-      forward.copy(controllerVelocity[i]).multiplyScalar(.012);
-      forward.applyQuaternion(camera.quaternion);
-      forward.y = 0;
-      player.position.sub(forward);
+      if (source.handedness === 'right' || (source.handedness === 'none' && index === 1)) {
+        player.rotation.y -= stickX * strength * delta * 1.8;
+      } else {
+        const forward = camera.getWorldDirection(new THREE.Vector3());
+        forward.y = 0;
+        forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        const move = forward.multiplyScalar(-stickY).add(right.multiplyScalar(stickX));
+        if (move.lengthSq() > 1) move.normalize();
+        player.position.addScaledVector(move, strength * delta * 4.5);
+      }
     }
   }
   player.position.x = THREE.MathUtils.clamp(player.position.x, -18, 18);
