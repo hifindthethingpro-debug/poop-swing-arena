@@ -238,7 +238,7 @@ const controllerWasBraced = [false, false];
 const heldProps = [null, null];
 const handMeshes = [];
 
-function makeHand(controller) {
+function makeHand() {
   const hand = new THREE.Group();
   hand.visible = false;
   const skin = new THREE.MeshStandardMaterial({ color: 0x785844, roughness: 0.85 });
@@ -255,7 +255,7 @@ function makeHand(controller) {
   thumb.position.set(-0.11, -0.01, -0.025);
   thumb.rotation.z = 0.8;
   hand.add(thumb);
-  controller.add(hand);
+  scene.add(hand);
   return hand;
 }
 
@@ -291,7 +291,7 @@ function releaseFromController(index) {
 
 for (let index = 0; index < 2; index++) {
   const controller = renderer.xr.getController(index);
-  const hand = makeHand(controller);
+  const hand = makeHand();
   handMeshes.push(hand);
   controller.addEventListener('connected', () => { hand.visible = true; });
   controller.addEventListener('disconnected', () => {
@@ -362,7 +362,10 @@ function updateVR(delta) {
     } else {
       const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
       const handLocalPosition = world.worldToLocal(handWorldPosition.clone());
-      const onGround = handLocalPosition.y >= -0.3 && handLocalPosition.y <= 0.2;
+      const onGround =
+        handLocalPosition.y <= 0.2 &&
+        Math.abs(handLocalPosition.x) < 16 &&
+        Math.abs(handLocalPosition.z) < 16;
       const onTable =
         Math.abs(handLocalPosition.y - (TABLE_TOP + 0.22)) <= 0.18 &&
         Math.abs(handLocalPosition.x) <= TABLE_WIDTH / 2 + 0.2 &&
@@ -371,8 +374,8 @@ function updateVR(delta) {
 
       if (braced && controllerWasBraced[index] && controllerSampled[index]) {
         const handDelta = controllerVelocities[index].clone().multiplyScalar(delta);
-        if (handDelta.length() > 0.25) handDelta.setLength(0.25);
-        if (handDelta.length() > 0.004) {
+        if (handDelta.length() > 0.12) handDelta.setLength(0.12);
+        if (handDelta.length() > 0.001) {
           world.position.addScaledVector(handDelta, 1.15);
           if (handDelta.y < 0) {
             vrVerticalVelocity = Math.max(vrVerticalVelocity, -handDelta.y / delta * 0.8);
@@ -384,6 +387,20 @@ function updateVR(delta) {
       }
       controllerWasBraced[index] = braced;
     }
+    const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
+    const handLocalPosition = world.worldToLocal(handWorldPosition.clone());
+    const handLocalClamped = handLocalPosition.clone();
+    const onTable =
+      Math.abs(handLocalPosition.x) <= TABLE_WIDTH / 2 + 0.1 &&
+      Math.abs(handLocalPosition.z - TABLE_Z) <= TABLE_DEPTH / 2 + 0.1;
+    const tableSurface = TABLE_TOP + 0.22;
+    if (onTable && handLocalClamped.y < tableSurface && handLocalClamped.y > tableSurface - 0.35) {
+      handLocalClamped.y = tableSurface;
+    } else if (handLocalClamped.y < 0.08) {
+      handLocalClamped.y = 0.08;
+    }
+    handMeshes[index].position.copy(world.localToWorld(handLocalClamped));
+    handMeshes[index].quaternion.copy(controller.getWorldQuaternion(new THREE.Quaternion()));
     previousControllerPositions[index].copy(position);
   }
 

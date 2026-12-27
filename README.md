@@ -4,7 +4,7 @@ A small 3D WebXR physics sandbox: pick up the props on the table, toss them arou
 
 ## Controls
 
-- VR: brace and push a controller against the floor or table to move, right thumbstick turns, trigger grabs/releases, and grip squishes a held prop.
+- VR: plant and push a controller against the floor or table to move, push down to jump, right thumbstick turns, trigger grabs/releases, and grip squishes a held prop.
 - Desktop: WASD moves, right mouse looks, click grabs/releases, and right-click squishes a held prop.
 - Press `R` or use **Reset Props** to return everything to the table.
 
