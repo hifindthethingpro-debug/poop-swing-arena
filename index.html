@@ -3,36 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Poop Swing Arena</title>
+    <title>Poop Playground</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2376ad51'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='42'%3E%E2%9A%AB%3C/text%3E%3C/svg%3E" />
   </head>
   <body>
-    <div id="hud">
-      <div class="brand">POOP <span>SWING</span></div>
-      <div class="stats">
-        <div><strong id="score">0</strong><small>CLEANED</small></div>
-        <div><strong id="left">15</strong><small>LEFT</small></div>
-        <div><strong id="timer">60</strong><small>SECONDS</small></div>
-      </div>
-    </div>
+    <div id="hud"><div class="brand">POOP <span>PLAYGROUND</span></div></div>
     <div id="menu">
-      <h1>POOP<br><em>SWING</em></h1>
-      <p>Grab the targets and crush them!</p>
-      <button id="startDesktop">PLAY DESKTOP</button>
-      <button id="startVR">ENTER VR</button>
+      <h1>POOP<br><em>PLAYGROUND</em></h1>
+      <p>Pick it up. Toss it. Squish it. The props have real gravity.</p>
+      <button id="startDesktop">PLAY</button>
+      <button id="startVR">PLAY IN VR</button>
       <div class="controls">
-        <span><b>LEFT STICK</b> Move in VR</span>
-        <span><b>RIGHT STICK</b> Turn in VR</span>
-        <span><b>WASD</b> Move</span>
-        <span><b>MOUSE</b> Look</span>
-        <span><b>CLICK</b> Grab / Smash</span>
+        <span><b>LEFT STICK</b> Move</span>
+        <span><b>RIGHT STICK</b> Turn</span>
+        <span><b>TRIGGER</b> Grab / throw</span>
+        <span><b>GRIP</b> Squish</span>
       </div>
     </div>
     <div id="crosshair"></div>
-    <div id="roundModal" class="round-modal">
-      <h2 id="roundTitle">ROUND COMPLETE</h2>
-      <p id="roundStats">You cleaned the arena!</p>
-      <button id="playAgain">PLAY AGAIN</button>
+    <div id="tips">
+      <span>WASD / left stick: move</span>
+      <span>Mouse / right stick: look &amp; turn</span>
+      <span>Grab a prop, then release to toss or squeeze grip to squish</span>
+      <button id="resetProps">RESET PROPS</button>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
