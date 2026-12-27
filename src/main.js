@@ -55,6 +55,7 @@ const TABLE_TOP = 1.04;
 const TABLE_WIDTH = 2.8;
 const TABLE_DEPTH = 1.7;
 const TABLE_Z = -1.25;
+const GROUND_HAND_REACH = 0.95;
 addBox(table, [TABLE_WIDTH, 0.16, TABLE_DEPTH], 0xb47847, [0, TABLE_TOP, TABLE_Z]);
 addBox(table, [TABLE_WIDTH + 0.08, 0.1, TABLE_DEPTH + 0.08], 0xe4b76e, [0, TABLE_TOP + 0.12, TABLE_Z]);
 for (const x of [-1.22, 1.22]) {
@@ -235,6 +236,10 @@ const controllerVelocities = [new THREE.Vector3(), new THREE.Vector3()];
 const previousControllerPositions = [new THREE.Vector3(), new THREE.Vector3()];
 const controllerSampled = [false, false];
 const controllerWasBraced = [false, false];
+const handVisualLocal = [new THREE.Vector3(), new THREE.Vector3()];
+const handFallVelocity = [0, 0];
+const handFalling = [false, false];
+const handOnGround = [false, false];
 const heldProps = [null, null];
 const handMeshes = [];
 
@@ -362,10 +367,7 @@ function updateVR(delta) {
     } else {
       const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
       const handLocalPosition = world.worldToLocal(handWorldPosition.clone());
-      const onGround =
-        handLocalPosition.y <= 0.2 &&
-        Math.abs(handLocalPosition.x) < 16 &&
-        Math.abs(handLocalPosition.z) < 16;
+      const onGround = handOnGround[index];
       const onTable =
         Math.abs(handLocalPosition.y - (TABLE_TOP + 0.22)) <= 0.18 &&
         Math.abs(handLocalPosition.x) <= TABLE_WIDTH / 2 + 0.2 &&
@@ -389,15 +391,43 @@ function updateVR(delta) {
     }
     const handWorldPosition = controller.getWorldPosition(new THREE.Vector3());
     const handLocalPosition = world.worldToLocal(handWorldPosition.clone());
-    const handLocalClamped = handLocalPosition.clone();
+    const handLocalClamped = handVisualLocal[index];
     const onTable =
       Math.abs(handLocalPosition.x) <= TABLE_WIDTH / 2 + 0.1 &&
       Math.abs(handLocalPosition.z - TABLE_Z) <= TABLE_DEPTH / 2 + 0.1;
     const tableSurface = TABLE_TOP + 0.22;
-    if (onTable && handLocalClamped.y < tableSurface && handLocalClamped.y > tableSurface - 0.35) {
+    if (
+      onTable &&
+      handLocalPosition.y < tableSurface &&
+      handLocalPosition.y > tableSurface - 0.35
+    ) {
+      handFalling[index] = false;
+      handOnGround[index] = false;
+      handFallVelocity[index] = 0;
+      handLocalClamped.copy(handLocalPosition);
       handLocalClamped.y = tableSurface;
-    } else if (handLocalClamped.y < 0.08) {
-      handLocalClamped.y = 0.08;
+    } else if (handLocalPosition.y <= GROUND_HAND_REACH) {
+      if (!handFalling[index]) {
+        handFalling[index] = true;
+        handFallVelocity[index] = 0;
+        handLocalClamped.copy(handLocalPosition);
+      }
+      handLocalClamped.x = handLocalPosition.x;
+      handLocalClamped.z = handLocalPosition.z;
+      handFallVelocity[index] -= 9.8 * delta;
+      handLocalClamped.y += handFallVelocity[index] * delta;
+      if (handLocalClamped.y <= 0.08) {
+        handLocalClamped.y = 0.08;
+        handFallVelocity[index] = 0;
+        handOnGround[index] = true;
+      } else {
+        handOnGround[index] = false;
+      }
+    } else {
+      handFalling[index] = false;
+      handOnGround[index] = false;
+      handFallVelocity[index] = 0;
+      handLocalClamped.copy(handLocalPosition);
     }
     handMeshes[index].position.copy(world.localToWorld(handLocalClamped));
     handMeshes[index].quaternion.copy(controller.getWorldQuaternion(new THREE.Quaternion()));
