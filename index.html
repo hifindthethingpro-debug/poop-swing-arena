@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Poop Swing Arena</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2376ad51'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='42'%3E%E2%9A%AB%3C/text%3E%3C/svg%3E" />
-    <script type="module" crossorigin src="./assets/index-1zhaCEoR.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-a2SfDtLv.css">
+    <script type="module" crossorigin src="./assets/index-D4wEz3fk.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-swIqXQKd.css">
   </head>
   <body>
     <div id="hud">
@@ -14,6 +14,7 @@
       <div class="stats">
         <div><strong id="score">0</strong><small>CLEANED</small></div>
         <div><strong id="left">15</strong><small>LEFT</small></div>
+        <div><strong id="timer">60</strong><small>SECONDS</small></div>
       </div>
     </div>
     <div id="menu">
@@ -28,5 +29,10 @@
       </div>
     </div>
     <div id="crosshair"></div>
+    <div id="roundModal" class="round-modal">
+      <h2 id="roundTitle">ROUND COMPLETE</h2>
+      <p id="roundStats">You cleaned the arena!</p>
+      <button id="playAgain">PLAY AGAIN</button>
+    </div>
   </body>
 </html>
