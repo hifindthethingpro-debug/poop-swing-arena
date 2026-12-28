@@ -126,133 +126,14 @@ let desktopHoldDistance = 2;
 let desktopLastPosition = new THREE.Vector3();
 let desktopGrabVelocity = new THREE.Vector3();
 
-const playerColors = [
-  { name: 'Orange', color: 0xff941f },
-  { name: 'Red-orange', color: 0xf04a26 },
-  { name: 'Yellow', color: 0xffd83d },
-  { name: 'Green', color: 0x38bd67 },
-  { name: 'Blue', color: 0x328de0 },
-  { name: 'Purple', color: 0x9959d5 },
-  { name: 'White', color: 0xf5f1e8 },
-  { name: 'Black', color: 0x24252a },
-];
-let selectedColor = null;
-let selectedMode = '';
-let matchActive = false;
-let bots = [];
-let matchScore = 0;
-let playerHealth = 5;
-
-const colorPicker = document.getElementById('colors');
-for (const option of playerColors) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'color-choice';
-  button.setAttribute('aria-label', option.name);
-  button.setAttribute('aria-pressed', 'false');
-  button.innerHTML = `<span class="color-swatch" style="background:#${option.color.toString(16).padStart(6, '0')}"></span><span class="color-label">${option.name}</span>`;
-  button.addEventListener('click', () => {
-    selectedColor = option;
-    for (const choice of colorPicker.children) {
-      choice.classList.toggle('selected', choice === button);
-      choice.setAttribute('aria-pressed', String(choice === button));
-    }
-    document.getElementById('startBots').disabled = selectedMode !== 'bots';
-    updateHandColor();
-    updateMatchMessage();
-  });
-  colorPicker.append(button);
-}
-
-function updateHandColor() {
-  const material = new THREE.MeshStandardMaterial({ color: selectedColor.color, roughness: 0.85 });
-  for (const hand of handMeshes) {
-    hand.traverse(object => {
-      if (object.isMesh) object.material = material;
-    });
-  }
-}
-
-function updateMatchMessage() {
-  const message = document.getElementById('matchMessage');
-  if (selectedMode === 'people') {
-    message.textContent = 'Real-player matchmaking is not connected yet. No bots will be substituted.';
-  } else if (selectedMode === 'bots') {
-    message.textContent = selectedColor
-      ? `You will fight seven bots as ${selectedColor.name}.`
-      : 'Choose your color to start a bot match.';
-  } else {
-    message.textContent = selectedColor
-      ? `Your color: ${selectedColor.name}. Choose people or bots.`
-      : 'Pick a color, then choose people or bots.';
-  }
-}
-
-document.getElementById('joinMatch').addEventListener('click', () => {
-  document.getElementById('welcomePanel').classList.add('hidden-panel');
-  document.getElementById('matchPanel').classList.remove('hidden-panel');
-});
-document.getElementById('backWelcome').addEventListener('click', () => {
-  document.getElementById('matchPanel').classList.add('hidden-panel');
-  document.getElementById('welcomePanel').classList.remove('hidden-panel');
-});
-document.getElementById('peopleMode').addEventListener('click', () => {
-  selectedMode = 'people';
-  document.getElementById('peopleMode').classList.add('mode-selected');
-  document.getElementById('botsMode').classList.remove('mode-selected');
-  document.getElementById('startBots').disabled = true;
-  updateMatchMessage();
-});
-document.getElementById('botsMode').addEventListener('click', () => {
-  selectedMode = 'bots';
-  document.getElementById('botsMode').classList.add('mode-selected');
-  document.getElementById('peopleMode').classList.remove('mode-selected');
-  document.getElementById('startBots').disabled = !colorPicker.querySelector('.selected');
-  updateMatchMessage();
-});
-document.getElementById('startBots').addEventListener('click', startBotMatch);
-
 function startGame(enterVR = false) {
   started = true;
-  matchActive = false;
-  clearBots();
-  document.getElementById('matchHud').classList.add('hidden-panel');
   document.getElementById('menu').classList.add('hidden');
   if (enterVR) xrButton.click();
 }
 document.getElementById('startDesktop').addEventListener('click', () => startGame());
 document.getElementById('startVR').addEventListener('click', () => startGame(true));
 document.getElementById('resetProps').addEventListener('click', resetProps);
-document.getElementById('matchAgain').addEventListener('click', startBotMatch);
-document.getElementById('matchExit').addEventListener('click', () => {
-  matchActive = false;
-  clearBots();
-  document.getElementById('matchHud').classList.add('hidden-panel');
-  document.getElementById('matchEnd').classList.add('hidden-panel');
-  document.getElementById('menu').classList.remove('hidden');
-  document.getElementById('welcomePanel').classList.add('hidden-panel');
-  document.getElementById('matchPanel').classList.remove('hidden-panel');
-});
-
-function startBotMatch() {
-  if (!selectedColor || selectedMode !== 'bots') return;
-  resetProps();
-  clearBots();
-  world.position.set(0, 0, 0);
-  world.rotation.set(0, 0, 0);
-  vrVerticalVelocity = 0;
-  matchScore = 0;
-  playerHealth = 5;
-  matchActive = true;
-  started = true;
-  document.getElementById('matchScore').textContent = '0';
-  document.getElementById('matchHealth').textContent = '5';
-  document.getElementById('matchHud').classList.remove('hidden-panel');
-  document.getElementById('matchEnd').classList.add('hidden-panel');
-  document.getElementById('menu').classList.add('hidden');
-  updateHandColor();
-  createBots();
-}
 
 function resetProps() {
   for (const prop of props) {
@@ -262,72 +143,6 @@ function resetProps() {
     prop.userData.velocity.set(0, 0, 0);
     prop.userData.heldBy = -1;
     prop.userData.respawnAt = 0;
-  }
-}
-
-function makeBot(color, x, z) {
-  const bot = new THREE.Group();
-  bot.userData.health = 3;
-  bot.userData.respawnAt = 0;
-  bot.userData.attackCooldown = 0;
-  bot.userData.direction = new THREE.Vector3();
-
-  const fur = new THREE.MeshStandardMaterial({ color, roughness: 0.88 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.48, 5, 8), fur);
-  body.position.y = 0.68;
-  body.castShadow = true;
-  bot.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 9), fur);
-  head.position.set(0, 1.35, -0.02);
-  head.castShadow = true;
-  bot.add(head);
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.5, 4, 7), fur);
-    arm.position.set(side * 0.43, 0.72, -0.04);
-    arm.rotation.z = side * -0.35;
-    bot.add(arm);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), eyeMaterial);
-    eye.position.set(side * 0.12, 1.4, -0.3);
-    bot.add(eye);
-  }
-  bot.position.set(x, 0, z);
-  bot.userData.startPosition = bot.position.clone();
-  world.add(bot);
-  return bot;
-}
-
-function createBots() {
-  const opponents = playerColors.filter(option => option.name !== selectedColor.name);
-  const spots = [
-    [-5, -5], [-3.3, -7], [-1.6, -8], [1.6, -8], [3.3, -7], [5, -5], [0, -9],
-  ];
-  bots = spots.map(([x, z], index) => makeBot(opponents[index].color, x, z));
-}
-
-function clearBots() {
-  for (const bot of bots) world.remove(bot);
-  bots = [];
-}
-
-function finishBotMatch(won) {
-  if (!matchActive) return;
-  matchActive = false;
-  document.getElementById('matchEndTitle').textContent = won ? 'YOU WIN!' : 'MATCH OVER';
-  document.getElementById('matchEndText').textContent = won
-    ? 'You beat every bot!'
-    : `You landed ${matchScore} hits before running out of hearts.`;
-  document.getElementById('matchEnd').classList.remove('hidden-panel');
-}
-
-function hitBot(bot) {
-  if (!matchActive || !bot.visible) return;
-  bot.userData.health -= 1;
-  matchScore += 1;
-  document.getElementById('matchScore').textContent = String(matchScore);
-  if (bot.userData.health <= 0) {
-    bot.visible = false;
-    const stillStanding = bots.some(opponent => opponent.visible);
-    if (!stillStanding) finishBotMatch(true);
   }
 }
 
@@ -422,7 +237,6 @@ const previousControllerPositions = [new THREE.Vector3(), new THREE.Vector3()];
 const controllerSampled = [false, false];
 const controllerWasBraced = [false, false];
 const heldProps = [null, null];
-const handMeshes = [];
 
 function makeHand() {
   const hand = new THREE.Group();
@@ -478,7 +292,6 @@ function releaseFromController(index) {
 for (let index = 0; index < 2; index++) {
   const controller = renderer.xr.getController(index);
   const hand = makeHand();
-  handMeshes.push(hand);
   controller.addEventListener('connected', () => { hand.visible = true; });
   controller.addEventListener('disconnected', () => {
     hand.visible = false;
@@ -649,7 +462,6 @@ function updateProps(delta, now) {
     }
     if (prop.userData.heldBy !== -1) continue;
 
-    const oldPosition = prop.position.clone();
     const velocity = prop.userData.velocity;
     velocity.y -= 9.8 * delta;
     prop.position.addScaledVector(velocity, delta);
@@ -677,49 +489,9 @@ function updateProps(delta, now) {
         velocity.z = 0;
       }
     }
-    if (matchActive && velocity.length() > 1.2) {
-      for (const bot of bots) {
-        if (!bot.visible) continue;
-        const botCenter = bot.position.clone().add(new THREE.Vector3(0, 0.8, 0));
-        const closest = new THREE.Vector3();
-        new THREE.Line3(oldPosition, prop.position).closestPointToPoint(botCenter, true, closest);
-        if (closest.distanceTo(botCenter) < 0.65) {
-          hitBot(bot);
-          velocity.multiplyScalar(-0.28);
-          break;
-        }
-      }
-    }
     if (Math.abs(prop.position.x) > 18 || Math.abs(prop.position.z) > 18) {
       prop.position.copy(prop.userData.startPosition);
       velocity.set(0, 0, 0);
-    }
-  }
-  if (matchActive) updateBots(delta, now);
-}
-
-function updateBots(delta, now) {
-  const playerPosition = world.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
-  const playerGround = new THREE.Vector3(playerPosition.x, 0, playerPosition.z);
-  for (const bot of bots) {
-    if (!bot.visible) continue;
-    const direction = playerGround.clone().sub(bot.position);
-    direction.y = 0;
-    const distance = direction.length();
-    if (distance > 0.001) {
-      direction.normalize();
-      bot.rotation.y = Math.atan2(-direction.x, -direction.z);
-    }
-    if (distance > 1.2) {
-      bot.position.addScaledVector(direction, Math.min(distance - 1.1, 1.15 * delta));
-      bot.position.y = Math.abs(Math.sin(now * 0.008 + bot.position.x)) * 0.04;
-    } else if (now >= bot.userData.attackCooldown) {
-      bot.userData.attackCooldown = now + 1400;
-      playerHealth = Math.max(0, playerHealth - 1);
-      document.getElementById('matchHealth').textContent = String(playerHealth);
-      world.position.x -= direction.x * 0.35;
-      world.position.z -= direction.z * 0.35;
-      if (!playerHealth) finishBotMatch(false);
     }
   }
 }
